@@ -6,13 +6,25 @@ backend:
 
   jwt:
     secret: "full-stack-framework"
-    expiresIn: 1h
+    expiresIn: 15m          # access token (session cookie); renewed with the refresh token
+    refreshExpiresIn: 720h  # how long a sign-in lasts
 
   db:
     type: "bbolt"
     path: "/tmp/system.db"
 
   frontendFilePath: "build/frontend"
+
+  # reverse proxies (IPs or CIDRs) whose X-Forwarded-For / X-Forwarded-Proto
+  # are believed; empty: none (the client IP is the TCP peer)
+  trustedProxies: []
+
+  # in-memory sign-in rate limits; a missing or zero value takes the default
+  rateLimit:
+    loginPerIP: 20                  # every login attempt per client IP ...
+    loginIPWindow: 1m               # ... per window
+    loginFailuresPerUsername: 5     # failed logins per username ...
+    loginFailureWindow: 15m         # ... per window (a success resets it)
 
 logger:
   level: "info"

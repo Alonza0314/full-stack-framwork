@@ -8,10 +8,14 @@ Full-stack web app: Go (gin) backend + React (Vite, TypeScript) frontend. The ba
 | - | - |
 | `web/openapi.yaml` | API spec, the single source of truth for every endpoint |
 | `web/frontend/src/api/` | Generated typescript-axios client. Never edit by hand |
-| `web/frontend/src/apiClient.ts` | The `api` instance every page uses, JWT + 401 handling |
+| `web/frontend/src/apiClient.ts` | The `api` instance every page uses: CSRF header, 401 handling (the session is an HttpOnly cookie, see `auth/session.ts`) |
+| `web/frontend/src/auth/session.ts` | Reads the CSRF cookie (`csrfToken`, `hasSession`); the session tokens themselves are HttpOnly |
 | `web/frontend/src/page/<name>/` | One folder per page (`XxxPage.tsx` + `xxx-page.module.css`) |
 | `web/frontend/src/components/` | Shared components (button, modal, pager, sidebar, ...) |
 | `web/backend/internal/api_<area>.go` | Routes and gin handlers of one area |
+| `web/backend/internal/session.go` | Session cookies, CSRF tokens, `POST /api/auth/refresh` |
+| `web/backend/internal/middleware.go` | The auth middleware (session cookie + CSRF), `currentSubject(c)` for handlers behind it |
+| `web/backend/internal/security.go` / `ratelimit.go` | Security headers, trusted proxies / sign-in rate limits |
 | `web/backend/internal/processor/` | Business logic, returns `*model.ErrorDetail` on failure |
 | `web/backend/internal/context/` | State and storage (`dbContext`, `DbIf`) |
 | `web/backend/model/` | Request / response structs |
@@ -19,7 +23,7 @@ Full-stack web app: Go (gin) backend + React (Vite, TypeScript) frontend. The ba
 
 ## Adding an API
 
-1. Add the path and schemas to `web/openapi.yaml`. Paths behind login get `security: [ { bearerAuth: [] } ]`.
+1. Add the path and schemas to `web/openapi.yaml`. Paths behind login get `security: [ { cookieAuth: [] } ]` (the session cookie).
 2. Run `make openapi` to regenerate `web/frontend/src/api`.
 3. Backend:
    - request / response structs in `model/`
@@ -32,10 +36,13 @@ Postman is not used; do not add a collection.
 
 ## Rules
 
-- **401 means "our own JWT is invalid", nothing else.** The frontend logs the user out on any 401 (`apiClient.ts`). When a call the backend makes to another service is rejected, answer 502 (or 403), never pass its 401 through.
+- **The session is an HttpOnly cookie.** The access JWT lives only in the session cookie (short-lived; `apiClient.ts` renews it through `POST /api/auth/refresh` with the HttpOnly refresh cookie on a 401): never put a token in a response body, never read or store it in frontend code. Every POST / PUT / PATCH / DELETE under `/api` sends `X-CSRF-Token` (axios does it in `apiClient.ts`; a hand-made `fetch` must too). The backend sends no CORS headers; keep the frontend on the API's own origin.
+- **Security headers and rate limits.** `internal/security.go` sets the CSP and the other headers on every response: loading anything from another origin means extending the CSP there. `X-Forwarded-*` is only believed from `backend.trustedProxies`. Sign-in is rate limited (`backend.rateLimit`, `internal/ratelimit.go`).
+- **401 means "our own session is invalid", nothing else.** On a 401 the frontend renews the session once, then logs the user out (`apiClient.ts`). When a call the backend makes to another service is rejected, answer 502 (or 403), never pass its 401 through.
 - **Never hard-code the API host or port in the frontend.** Use `apiBaseUrl` from `apiClient.ts` (the page's own origin). For a WebSocket, derive it: `apiBaseUrl.replace(/^http/, 'ws')`.
+- Errors answer `{message}` (`model.ResponseMessage`); in middleware use `abortWithError`.
 - A new logger tag needs both `logger/tag.go` and a field in `logger/logger.go`.
-- New config fields go in `config/config.go`, `config.yaml` and `docker/config.yaml`.
+- New config fields (including `trustedProxies` / `rateLimit` changes) go in `config/config.go`, `config.yaml` and `docker/config.yaml`.
 - Files embedded with `//go:embed` under `web/backend` trigger a rebuild in `make` like `.go` files do.
 - Commit messages follow Conventional Commits (`feat:`, `fix:`, `chore:`, ...), checked in CI.
 

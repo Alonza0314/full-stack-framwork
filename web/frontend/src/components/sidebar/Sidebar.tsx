@@ -1,5 +1,7 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import Button from '../button/button'
+import { api } from '../../apiClient'
+import { forgetSession } from '../../auth/session'
 import styles from './sidebar.module.css'
 
 interface NavItem {
@@ -31,8 +33,15 @@ function navItemClassName({ isActive }: { isActive: boolean }): string {
 export default function Sidebar() {
   const navigate = useNavigate()
 
-  function handleLogout() {
-    localStorage.removeItem('token')
+  async function handleLogout() {
+    // the backend deletes the session cookies; sign out locally even if it
+    // can't be reached
+    try {
+      await api.logout()
+    } catch {
+      // ignored
+    }
+    forgetSession()
     navigate('/login', { replace: true })
   }
 

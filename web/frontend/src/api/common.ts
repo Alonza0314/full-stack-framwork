@@ -2,7 +2,7 @@
 /* eslint-disable */
 /**
  * full-stack-framework API
- * Automatically generated OpenAPI spec from Postman collection \"full-stack-framework\"
+ * The source of truth for the backend API. Edit this file, then run `make openapi` to regenerate web/frontend/src/api.  Sessions live in cookies. Signing in (login, refresh) sets three, all `SameSite=Strict` and `Secure` over HTTPS: `system_session` (the access token, a short-lived JWT, `HttpOnly`, `Path=/`), `system_refresh` (the refresh token, `HttpOnly`, `Path=/api/auth`) and `system_csrf` (a CSRF token the page can read, `Path=/`). No token is ever in a response body and no `Authorization` header is read. When the access token expires (401), the page calls `POST /api/auth/refresh` once for a new set.  Every POST / PUT / PATCH / DELETE under `/api` must send the `X-CSRF-Token` header: signed in, the `system_csrf` cookie\'s value; before sign-in, any non-empty value. A missing or wrong one answers 403. The backend sends no CORS headers: only pages from its own origin can call it. 
  *
  * The version of the OpenAPI document: 1.0.0
  * 
@@ -120,8 +120,8 @@ export const toPathString = function (url: URL) {
 }
 
 export const createRequestFunction = function (axiosArgs: RequestArgs, globalAxios: AxiosInstance, BASE_PATH: string, configuration?: Configuration) {
-    return <T = unknown, R = AxiosResponse<T>>(axios: AxiosInstance = globalAxios, basePath: string = BASE_PATH) => {
+    return <T = unknown, R = AxiosResponse<T>>(axios: AxiosInstance = globalAxios, basePath: string = BASE_PATH): Promise<R> => {
         const axiosRequestArgs = {...axiosArgs.options, url: (axios.defaults.baseURL ? '' : configuration?.basePath ?? basePath) + axiosArgs.url};
-        return axios.request<T, R>(axiosRequestArgs);
+        return axios.request<T, R>(axiosRequestArgs) as Promise<R>;
     };
 }

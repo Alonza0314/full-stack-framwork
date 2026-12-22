@@ -10,8 +10,9 @@ type ProcessorIE struct {
 	Username string
 	Password string
 
-	JwtSecret    string
-	JwtExpiresIn time.Duration
+	JwtSecret           string
+	JwtExpiresIn        time.Duration
+	JwtRefreshExpiresIn time.Duration
 
 	*context.SystemContext
 
@@ -22,8 +23,9 @@ type Processor struct {
 	username string
 	password string
 
-	jwtSecret    string
-	jwtExpiresIn time.Duration
+	jwtSecret           string
+	jwtExpiresIn        time.Duration
+	jwtRefreshExpiresIn time.Duration
 
 	*context.SystemContext
 
@@ -35,8 +37,9 @@ func NewProcessor(ie *ProcessorIE) *Processor {
 		username: ie.Username,
 		password: ie.Password,
 
-		jwtSecret:    ie.JwtSecret,
-		jwtExpiresIn: ie.JwtExpiresIn,
+		jwtSecret:           ie.JwtSecret,
+		jwtExpiresIn:        ie.JwtExpiresIn,
+		jwtRefreshExpiresIn: ie.JwtRefreshExpiresIn,
 
 		SystemContext: ie.SystemContext,
 

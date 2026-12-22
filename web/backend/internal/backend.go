@@ -37,6 +37,11 @@ type backend struct {
 
 	frontendFilePath string
 
+	// proxies are the trusted reverse proxies (backend.trustedProxies)
+	proxies trustedProxies
+	// limits are the sign-in rate limits (backend.rateLimit)
+	limits *rateLimits
+
 	processor.Processor
 
 	*logger.BackendLogger
@@ -51,6 +56,12 @@ func NewBackend(config *config.Config, logger *logger.BackendLogger) *backend {
 	})
 	if sysCtx == nil {
 		logger.BckLog.Errorln("Failed to create SystemContext")
+		return nil
+	}
+
+	proxies, err := parseTrustedProxies(config.Backend.TrustedProxies)
+	if err != nil {
+		logger.BckLog.Errorf("backend.trustedProxies: %v", err)
 		return nil
 	}
 
@@ -70,12 +81,16 @@ func NewBackend(config *config.Config, logger *logger.BackendLogger) *backend {
 
 		frontendFilePath: config.Backend.FrontendFilePath,
 
+		proxies: proxies,
+		limits:  newRateLimits(config.Backend.RateLimit),
+
 		Processor: *processor.NewProcessor(&processor.ProcessorIE{
 			Username: config.Backend.Username,
 			Password: config.Backend.Password,
 
-			JwtSecret:    config.Backend.JWT.Secret,
-			JwtExpiresIn: config.Backend.JWT.ExpiresIn,
+			JwtSecret:           config.Backend.JWT.Secret,
+			JwtExpiresIn:        config.Backend.JWT.ExpiresIn,
+			JwtRefreshExpiresIn: config.Backend.JWT.RefreshLifetime(),
 
 			SystemContext: sysCtx,
 
@@ -87,7 +102,15 @@ func NewBackend(config *config.Config, logger *logger.BackendLogger) *backend {
 
 	gin.DefaultWriter, gin.DefaultErrorWriter = loggergo.NewGinWriter(logger.GinLog), loggergo.NewGinWriter(logger.GinLog)
 
-	b.router = util.NewGinRouter("", nil)
+	b.router = newRouter()
+	// gin trusts every proxy by default, which would let any client pick its
+	// own IP (X-Forwarded-For) and dodge the rate limits: trust only the
+	// configured ones (none by default)
+	if err := b.router.SetTrustedProxies(proxies.strings()); err != nil {
+		logger.BckLog.Errorf("backend.trustedProxies: %v", err)
+		b.Processor.Release()
+		return nil
+	}
 
 	b.router.UseRawPath = true
 	b.router.NoRoute(b.returnPages())
@@ -153,14 +176,22 @@ func (b *backend) Stop() {
 func addServices(router *gin.Engine, b *backend) {
 	router.RedirectTrailingSlash = false
 
-	apiGroup := router.Group(constant.API_PREFIX)
+	// security headers on every response, the static frontend included
+	// (registered before any route, so every route gets it)
+	router.Use(securityHeaders(b.proxies))
 
-	// routes that need a valid JWT (Authorization: Bearer <token>) go here,
+	apiGroup := router.Group(constant.API_PREFIX)
+	// a state-changing /api request must carry the CSRF header
+	apiGroup.Use(csrfHeaderMiddleware())
+
+	// routes that need a signed-in session (the session cookie, plus the
+	// CSRF token on state-changing requests) go here,
 	// e.g. addRoutes(authGroup, b.getXxxRoutes())
 	authGroup := apiGroup.Group("")
 	authGroup.Use(addAuthMiddleware(b))
 
 	addRoutes(apiGroup, b.getAccountRoutes())
+	addRoutes(authGroup, b.getMeRoutes())
 }
 
 func addRoutes(group *gin.RouterGroup, routes util.Routes) {
@@ -178,4 +209,16 @@ func addRoutes(group *gin.RouterGroup, routes util.Routes) {
 			group.PATCH(route.Pattern, route.HandlerFunc)
 		}
 	}
+}
+
+// newRouter is a plain gin engine (logger + recovery). Not util.NewGinRouter:
+// that one answers every request with Access-Control-Allow-Origin: * and
+// every OPTIONS preflight with 204, which would let any site call this API.
+// The frontend is served from the API's own origin, so no CORS header is
+// needed at all.
+func newRouter() *gin.Engine {
+	gin.SetMode(gin.ReleaseMode)
+	router := gin.New()
+	router.Use(gin.Logger(), gin.Recovery())
+	return router
 }

@@ -1,7 +1,23 @@
 openapi: 3.0.3
 info:
   title: full-stack-framework API
-  description: The source of truth for the backend API. Edit this file, then run `make openapi` to regenerate web/frontend/src/api.
+  description: |
+    The source of truth for the backend API. Edit this file, then run
+    `make openapi` to regenerate web/frontend/src/api.
+
+    Sessions live in cookies. Signing in (login, refresh) sets three, all
+    `SameSite=Strict` and `Secure` over HTTPS: `system_session` (the access
+    token, a short-lived JWT, `HttpOnly`, `Path=/`), `system_refresh` (the
+    refresh token, `HttpOnly`, `Path=/api/auth`) and `system_csrf` (a CSRF
+    token the page can read, `Path=/`). No token is ever in a response body
+    and no `Authorization` header is read. When the access token expires
+    (401), the page calls `POST /api/auth/refresh` once for a new set.
+
+    Every POST / PUT / PATCH / DELETE under `/api` must send the
+    `X-CSRF-Token` header: signed in, the `system_csrf` cookie's value;
+    before sign-in, any non-empty value. A missing or wrong one answers 403.
+    The backend sends no CORS headers: only pages from its own origin can
+    call it.
   version: 1.0.0
 servers:
   # the backend serves the frontend too, so the API is on the page's own origin
@@ -10,6 +26,7 @@ paths:
   /api/login:
     post:
       summary: Login
+      description: Signs in and sets the session cookies (see the API description).
       operationId: login
       requestBody:
         required: true
@@ -31,7 +48,26 @@ paths:
               schema:
                 $ref: '#/components/schemas/MessageResponse'
         '401':
-          description: Unauthorized
+          description: Wrong username or password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '403':
+          description: Missing X-CSRF-Token header
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '429':
+          description: |
+            Too many attempts: from this client IP (every attempt) or for
+            this username (failed attempts). Retry-After says when to try again.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Seconds to wait
           content:
             application/json:
               schema:
@@ -43,22 +79,78 @@ paths:
               schema:
                 $ref: '#/components/schemas/MessageResponse'
 
+  /api/auth/refresh:
+    post:
+      summary: Renew the session
+      description: |
+        Trades the refresh cookie for a new set of session cookies. The page
+        calls it when a request answers 401, then retries that request once.
+      operationId: refreshSession
+      responses:
+        '200':
+          description: Renewed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          description: No, an invalid or an expired refresh token (the cookies are deleted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '403':
+          description: Missing or wrong X-CSRF-Token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+
   /api/logout:
     post:
       summary: Logout
+      description: |
+        Deletes this browser's session cookies. Needs no valid session. The
+        tokens stay valid until they expire (nothing is stored server-side).
       operationId: logout
       responses:
         '204':
           description: No Content
+        '403':
+          description: Missing X-CSRF-Token header
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+
+  /api/me:
+    get:
+      summary: The signed-in account
+      description: An example of a route behind the session (the auth middleware).
+      operationId: getMe
+      security: [ { cookieAuth: [] } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeResponse'
+        '401':
+          description: Not signed in, or the session expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
 
 components:
-  # add `security: [ { bearerAuth: [] } ]` to any path served behind the
+  # add `security: [ { cookieAuth: [] } ]` to any path served behind the
   # backend's auth middleware
   securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: system_session
   schemas:
     LoginRequest:
       type: object
@@ -74,13 +166,20 @@ components:
           example: '0000'
     LoginResponse:
       type: object
+      description: The tokens are in the session cookies, never here
       required:
         - message
-        - token
       properties:
         message:
           type: string
-        token:
+        username:
+          type: string
+    MeResponse:
+      type: object
+      required:
+        - username
+      properties:
+        username:
           type: string
     MessageResponse:
       type: object
