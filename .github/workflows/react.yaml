@@ -33,3 +33,6 @@ jobs:
         run: |
           cd web/frontend
           pnpm lint
+
+      - name: Make Frontend
+        run: make frontend
