@@ -19,9 +19,8 @@ export default function LoginPage() {
     setIsLoading(true)
 
     try {
+      // the session cookies come with the answer; nothing to store here
       const response = await api.login({ username, password })
-      const token = response.data.token || ''
-      localStorage.setItem('token', token)
       addSuccess(response.data.message || 'Login successful')
       navigate('/', { replace: true })
     } catch (error: unknown) {

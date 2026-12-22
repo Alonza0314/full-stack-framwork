@@ -1,10 +1,13 @@
 import LoginPage from './page/login/LoginPage'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import HomePage from './page/home/HomePage'
+import { hasSession } from './auth/session'
 
+// RequireAuth only hides pages from a browser that is plainly signed out;
+// the backend checks the session on every API call (a 401 sends the user
+// back to /login, see apiClient.ts).
 function RequireAuth({ children }: { children: React.ReactNode }) {
-  const token = localStorage.getItem('token')
-  if (!token) {
+  if (!hasSession()) {
     return <Navigate to="/login" replace />
   }
 

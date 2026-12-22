@@ -1,12 +1,13 @@
 # LoginResponse
 
+The tokens are in the session cookies, never here
 
 ## Properties
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **message** | **string** |  | [default to undefined]
-**token** | **string** |  | [default to undefined]
+**username** | **string** |  | [optional] [default to undefined]
 
 ## Example
 
@@ -15,7 +16,7 @@ import { LoginResponse } from './api';
 
 const instance: LoginResponse = {
     message,
-    token,
+    username,
 };
 ```
 

@@ -2,7 +2,7 @@
 /* eslint-disable */
 /**
  * full-stack-framework API
- * Automatically generated OpenAPI spec from Postman collection \"full-stack-framework\"
+ * The source of truth for the backend API. Edit this file, then run `make openapi` to regenerate web/frontend/src/api.  Sessions live in cookies. Signing in (login, refresh) sets three, all `SameSite=Strict` and `Secure` over HTTPS: `system_session` (the access token, a short-lived JWT, `HttpOnly`, `Path=/`), `system_refresh` (the refresh token, `HttpOnly`, `Path=/api/auth`) and `system_csrf` (a CSRF token the page can read, `Path=/`). No token is ever in a response body and no `Authorization` header is read. When the access token expires (401), the page calls `POST /api/auth/refresh` once for a new set.  Every POST / PUT / PATCH / DELETE under `/api` must send the `X-CSRF-Token` header: signed in, the `system_csrf` cookie\'s value; before sign-in, any non-empty value. A missing or wrong one answers 403. The backend sends no CORS headers: only pages from its own origin can call it. 
  *
  * The version of the OpenAPI document: 1.0.0
  * 
@@ -27,9 +27,15 @@ export interface LoginRequest {
     'username': string;
     'password': string;
 }
+/**
+ * The tokens are in the session cookies, never here
+ */
 export interface LoginResponse {
     'message': string;
-    'token': string;
+    'username'?: string;
+}
+export interface MeResponse {
+    'username': string;
 }
 export interface MessageResponse {
     'message'?: string;
@@ -41,7 +47,39 @@ export interface MessageResponse {
 export const DefaultApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
         /**
-         * 
+         * An example of a route behind the session (the auth middleware).
+         * @summary The signed-in account
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMe: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/me`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication cookieAuth required
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Signs in and sets the session cookies (see the API description).
          * @summary Login
          * @param {LoginRequest} loginRequest 
          * @param {*} [options] Override http request option.
@@ -76,7 +114,7 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
-         * 
+         * Deletes this browser\'s session cookies. Needs no valid session. The tokens stay valid until they expire (nothing is stored server-side). 
          * @summary Logout
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -94,6 +132,37 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Trades the refresh cookie for a new set of session cookies. The page calls it when a request answers 401, then retries that request once. 
+         * @summary Renew the session
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        refreshSession: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/auth/refresh`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = 'application/json';
 
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
@@ -114,7 +183,19 @@ export const DefaultApiFp = function(configuration?: Configuration) {
     const localVarAxiosParamCreator = DefaultApiAxiosParamCreator(configuration)
     return {
         /**
-         * 
+         * An example of a route behind the session (the auth middleware).
+         * @summary The signed-in account
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getMe(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<MeResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getMe(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getMe']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Signs in and sets the session cookies (see the API description).
          * @summary Login
          * @param {LoginRequest} loginRequest 
          * @param {*} [options] Override http request option.
@@ -127,7 +208,7 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * 
+         * Deletes this browser\'s session cookies. Needs no valid session. The tokens stay valid until they expire (nothing is stored server-side). 
          * @summary Logout
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -136,6 +217,18 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.logout(options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['DefaultApi.logout']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Trades the refresh cookie for a new set of session cookies. The page calls it when a request answers 401, then retries that request once. 
+         * @summary Renew the session
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async refreshSession(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<LoginResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.refreshSession(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.refreshSession']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
     }
@@ -148,7 +241,16 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
     const localVarFp = DefaultApiFp(configuration)
     return {
         /**
-         * 
+         * An example of a route behind the session (the auth middleware).
+         * @summary The signed-in account
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMe(options?: RawAxiosRequestConfig): AxiosPromise<MeResponse> {
+            return localVarFp.getMe(options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Signs in and sets the session cookies (see the API description).
          * @summary Login
          * @param {LoginRequest} loginRequest 
          * @param {*} [options] Override http request option.
@@ -158,13 +260,22 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.login(loginRequest, options).then((request) => request(axios, basePath));
         },
         /**
-         * 
+         * Deletes this browser\'s session cookies. Needs no valid session. The tokens stay valid until they expire (nothing is stored server-side). 
          * @summary Logout
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
         logout(options?: RawAxiosRequestConfig): AxiosPromise<void> {
             return localVarFp.logout(options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Trades the refresh cookie for a new set of session cookies. The page calls it when a request answers 401, then retries that request once. 
+         * @summary Renew the session
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        refreshSession(options?: RawAxiosRequestConfig): AxiosPromise<LoginResponse> {
+            return localVarFp.refreshSession(options).then((request) => request(axios, basePath));
         },
     };
 };
@@ -174,7 +285,17 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
  */
 export class DefaultApi extends BaseAPI {
     /**
-     * 
+     * An example of a route behind the session (the auth middleware).
+     * @summary The signed-in account
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getMe(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getMe(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Signs in and sets the session cookies (see the API description).
      * @summary Login
      * @param {LoginRequest} loginRequest 
      * @param {*} [options] Override http request option.
@@ -185,13 +306,23 @@ export class DefaultApi extends BaseAPI {
     }
 
     /**
-     * 
+     * Deletes this browser\'s session cookies. Needs no valid session. The tokens stay valid until they expire (nothing is stored server-side). 
      * @summary Logout
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
     public logout(options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).logout(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Trades the refresh cookie for a new set of session cookies. The page calls it when a request answers 401, then retries that request once. 
+     * @summary Renew the session
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public refreshSession(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).refreshSession(options).then((request) => request(this.axios, this.basePath));
     }
 }
 

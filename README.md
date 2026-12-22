@@ -65,6 +65,15 @@ make run
     docker compose down
     ```
 
+## Security
+
+- **Sessions in cookies.** Signing in sets an HttpOnly access-token cookie (15 minutes by default, `jwt.expiresIn`), an HttpOnly refresh-token cookie sent only to `/api/auth/refresh` (`jwt.refreshExpiresIn`, 30 days) and a readable CSRF cookie, all `SameSite=Strict` and `Secure` over HTTPS. No token is ever in a response body or in `localStorage`, so an injected script can't steal one. On a 401 the page renews the session once, then goes back to `/login`. Logout deletes the cookies; the tokens are not stored server-side, so a copied one stays valid until it expires.
+- **CSRF.** Every state-changing `/api` request sends `X-CSRF-Token`: the CSRF cookie's value, bound to the account (any value before sign-in).
+- **No CORS.** The backend sends no `Access-Control-Allow-*` headers, so only pages from its own origin can call the API.
+- **Security headers** on every response: a strict `Content-Security-Policy` (everything from the site itself), `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and HSTS over HTTPS only.
+- **Sign-in rate limits** (`rateLimit` in the config): every attempt per client IP and failed attempts per username, answering 429 with `Retry-After`.
+- **Behind a reverse proxy**, list it in `trustedProxies` (IPs or CIDRs): only then are `X-Forwarded-For` (the client IP for the rate limits) and `X-Forwarded-Proto` (HSTS, `Secure` cookies) believed.
+
 ## Develop Steps
 
 `web/openapi.yaml` is the single source of truth for the API.

@@ -1,10 +1,7 @@
 package internal
 
 import (
-	"net/http"
-	"strings"
-
-	"github.com/free-ran-ue/util"
+	"backend/internal/processor"
 	"github.com/gin-gonic/gin"
 )
 
@@ -18,32 +15,35 @@ func middlewareExample(c *gin.Context) {
 	c.Next()
 }
 
+// addAuthMiddleware lets only a signed-in session through: a valid access
+// token in the session cookie (401 otherwise) and, for a state-changing
+// request, the account's CSRF token (403). Handlers behind it read the
+// username with currentSubject(c).
 func addAuthMiddleware(b *backend) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		authHeader := c.GetHeader("Authorization")
-		if authHeader == "" {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"message": "Authorization header is required",
-			})
-			c.Abort()
+		token, err := c.Cookie(sessionCookie)
+		if err != nil || token == "" {
+			abortWithError(c, errUnauthorized("Not signed in"))
 			return
 		}
-		parts := strings.Split(authHeader, " ")
-		if len(parts) != 2 || parts[0] != "Bearer" {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"message": "Authorization format must be Bearer <token>",
-			})
-			c.Abort()
+		subject, errDetail := b.tokenSubject(token, processor.TokenTypeAccess)
+		if errDetail == nil && !b.Processor.AccountExists(subject) {
+			errDetail = errUnauthorized("Invalid token: unknown account")
+		}
+		if errDetail == nil {
+			errDetail = b.checkCsrf(c, subject)
+		}
+		if errDetail != nil {
+			abortWithError(c, errDetail)
 			return
 		}
-
-		if _, err := util.ValidateJWT(parts[1], b.jwt.secret); err != nil {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"message": "Invalid token: " + err.Error(),
-			})
-			c.Abort()
-			return
-		}
+		c.Set(subjectKey, subject)
 		c.Next()
 	}
+}
+
+// currentSubject is the signed-in username. Only call it from handlers
+// behind the auth middleware.
+func currentSubject(c *gin.Context) string {
+	return c.GetString(subjectKey)
 }
