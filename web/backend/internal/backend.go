@@ -87,7 +87,7 @@ func NewBackend(config *config.Config, logger *logger.BackendLogger) *backend {
 
 	gin.DefaultWriter, gin.DefaultErrorWriter = loggergo.NewGinWriter(logger.GinLog), loggergo.NewGinWriter(logger.GinLog)
 
-	b.router = util.NewGinRouter("", nil)
+	b.router = newRouter()
 
 	b.router.UseRawPath = true
 	b.router.NoRoute(b.returnPages())
@@ -178,4 +178,16 @@ func addRoutes(group *gin.RouterGroup, routes util.Routes) {
 			group.PATCH(route.Pattern, route.HandlerFunc)
 		}
 	}
+}
+
+// newRouter is a plain gin engine (logger + recovery). Not util.NewGinRouter:
+// that one answers every request with Access-Control-Allow-Origin: * and
+// every OPTIONS preflight with 204, which would let any site call this API.
+// The frontend is served from the API's own origin, so no CORS header is
+// needed at all.
+func newRouter() *gin.Engine {
+	gin.SetMode(gin.ReleaseMode)
+	router := gin.New()
+	router.Use(gin.Logger(), gin.Recovery())
+	return router
 }
