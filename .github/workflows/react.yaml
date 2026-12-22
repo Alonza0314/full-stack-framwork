@@ -17,12 +17,22 @@ jobs:
           node-version: 22
 
       - name: Install dependencies
+        env:
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
         run: |
           cd web/frontend
-          corepack enable
-          yarn install
+          corepack enable pnpm
+          pnpm install --frozen-lockfile
 
       - name: Build
         run: |
           cd web/frontend
-          yarn build
+          pnpm build
+
+      - name: Lint
+        run: |
+          cd web/frontend
+          pnpm lint
+
+      - name: Make Frontend
+        run: make frontend

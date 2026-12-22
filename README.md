@@ -9,7 +9,7 @@ This is framework project for quickly build a website with full-stack (React + g
 | OS | Ubuntu 25.04 |
 | go | 1.26.2 |
 | nodejs | v22.23.3 |
-| yarn | 1.22.22 |
+| pnpm | 12.30.1 (through corepack, pinned by `packageManager` in `web/frontend/package.json`) |
 
 ## Make
 
@@ -75,6 +75,26 @@ make run
 4. Call them from the frontend through `api` in `web/frontend/src/apiClient.ts`.
 5. Go to make!
 
-For frontend development with hot reload, run the backend (`make backend && make run`) and then `yarn dev` in `web/frontend`: Vite proxies `/api` to `http://localhost:8888`, or to `VITE_DEV_API_TARGET` if set.
+For frontend development with hot reload, run the backend (`make backend && make run`) and then `pnpm dev` in `web/frontend`: Vite proxies `/api` to `http://localhost:8888`, or to `VITE_DEV_API_TARGET` if set.
+
+## Frontend dependencies
+
+The frontend uses pnpm through corepack, at the version pinned by `packageManager` in `web/frontend/package.json` (corepack checks its checksum). Once per machine: `corepack enable pnpm`.
+
+| Task | Command (in `web/frontend`) |
+| - | - |
+| Install exactly what is locked | `pnpm install --frozen-lockfile` (what `make`, the Dockerfile and CI run) |
+| Add / upgrade a dependency | `pnpm add <name>@<version>` (`-D` for build tools), then commit `package.json` and `pnpm-lock.yaml` together |
+| Why is a package here | `pnpm why <name>` |
+
+Settings in `web/frontend/pnpm-workspace.yaml` make a poisoned package harder to pull in:
+
+- **Locked.** Installs use `--frozen-lockfile`: exactly the versions and checksums in `pnpm-lock.yaml`.
+- **No new releases for a day.** `minimumReleaseAge: 1440`: a version published less than 24 hours ago is not installed. Set explicitly, so it is strict.
+- **No dependency scripts.** Install scripts (`postinstall`, ...) run only for packages set to `true` under `allowBuilds`; each one is decided there (esbuild's is off: it does not need it).
+- **No exotic sub-dependencies.** `blockExoticSubdeps: true`: no git or tarball URL dependencies.
+- **Strict layout.** Code can only import what `package.json` declares.
+
+`.dockerignore` keeps local `node_modules` and builds out of the image build.
 
 See [CLAUDE.md](./CLAUDE.md) for the project conventions.

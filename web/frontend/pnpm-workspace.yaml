@@ -1,0 +1,17 @@
+# pnpm settings for the frontend (a single project, not a workspace of
+# several packages). pnpm rejects any key it does not know, so a typo here
+# fails the install instead of silently dropping a setting.
+
+# Supply-chain safety (see "Frontend dependencies" in README.md):
+# - never install a version published less than a day (1440 minutes) ago;
+#   set explicitly so it is enforced strictly, not silently skipped
+minimumReleaseAge: 1440
+# - no dependency may pull a git or tarball URL dependency of its own
+blockExoticSubdeps: true
+# Dependency build scripts (postinstall, ...) only run for a package set to
+# true under allowBuilds. Each one is decided here; an undecided one fails the
+# install in CI.
+allowBuilds:
+  # esbuild (used by Vite) finds its platform binary (@esbuild/<platform>)
+  # without its install script, which only checks that binary
+  esbuild: false

@@ -4,7 +4,7 @@ import { Configuration, DefaultApi } from './api'
 // apiBaseUrl is where the backend's API lives. The backend serves this page
 // too, so by default it is the page's own origin (any port, http or https,
 // behind a reverse proxy or not). VITE_API_BASE_URL overrides it;
-// `yarn dev` instead proxies /api to the backend (vite.config.ts).
+// `pnpm dev` instead proxies /api to the backend (vite.config.ts).
 export const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || window.location.origin
 const apiBasePath = apiBaseUrl
 

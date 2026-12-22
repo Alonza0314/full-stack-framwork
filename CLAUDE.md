@@ -45,9 +45,9 @@ Postman is not used; do not add a collection.
 | - | - |
 | Build backend + frontend | `make` |
 | Run | `make run` (serves on the `backend.port` in `config.yaml`, default 8888) |
-| Frontend with hot reload | `make run`, then `yarn dev` in `web/frontend` (proxies `/api` to :8888, or `VITE_DEV_API_TARGET`) |
+| Frontend with hot reload | `make run`, then `pnpm dev` in `web/frontend` (proxies `/api` to :8888, or `VITE_DEV_API_TARGET`) |
 | Regenerate API client | `make openapi` |
 | Backend tests | `cd web/backend && go test ./...` |
-| Lint | `make lint` (backend), `yarn lint` in `web/frontend` |
+| Lint | `make lint` (backend), `pnpm lint` in `web/frontend` |
 
-Before calling a change done, the backend must build, test and lint clean, and `yarn build` must pass in `web/frontend`.
+Before calling a change done, the backend must build, test and lint clean, and `pnpm build` must pass in `web/frontend`.
