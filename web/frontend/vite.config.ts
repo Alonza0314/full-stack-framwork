@@ -2,7 +2,7 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 
 // In production the backend serves this app, so the API is on the same
-// origin. `yarn dev` serves it from Vite instead: forward /api (WebSockets
+// origin. `pnpm dev` serves it from Vite instead: forward /api (WebSockets
 // included) to a backend on :8888, or VITE_DEV_API_TARGET.
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {

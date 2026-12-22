@@ -1,0 +1,8 @@
+# The docker build context is the repo root (docker/build_image.sh), but the
+# Dockerfile only copies web/backend and web/frontend. Keep local state out:
+# dependencies are installed inside the image from the lockfile.
+**/node_modules
+web/frontend/dist
+build
+.git
+*.log

@@ -16,8 +16,17 @@ RUN go build -o /out/system .
 FROM node:22 AS frontendbuilder
 WORKDIR /src/frontend
 
+# pnpm comes from corepack, at the version (and checksum) pinned by
+# packageManager in package.json
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable pnpm
+
+# dependencies first, exactly as locked, so a source-only change reuses this layer
+COPY web/frontend/package.json web/frontend/pnpm-lock.yaml web/frontend/pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
+
 COPY web/frontend/ .
-RUN yarn install && yarn build
+RUN pnpm build
 
 # -------------------------------
 # Stage 3: Build the final image
